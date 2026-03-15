@@ -2,6 +2,7 @@ import logging
 
 from celery import Celery
 from celery.signals import worker_process_init
+from kombu import Queue
 
 from app.config import settings
 
@@ -26,10 +27,10 @@ celery_app.conf.update(
         "app.tasks.tts.*": {"queue": "tts"},
         "app.tasks.webhook.*": {"queue": "webhooks"},
     },
-    task_queues={
-        "tts": {"exchange": "tts", "routing_key": "tts"},
-        "webhooks": {"exchange": "webhooks", "routing_key": "webhooks"},
-    },
+    task_queues=[
+        Queue("tts"),
+        Queue("webhooks"),
+    ],
 )
 
 

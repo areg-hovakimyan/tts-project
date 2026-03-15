@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.db import AsyncSessionLocal
@@ -26,8 +27,8 @@ async def health_check():
     except Exception:
         redis_status = "fail"
 
-    return {
-        "status": "ok" if db_status == "ok" and redis_status == "ok" else "degraded",
-        "db": db_status,
-        "redis": redis_status,
-    }
+    healthy = db_status == "ok" and redis_status == "ok"
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={"status": "ok" if healthy else "degraded", "db": db_status, "redis": redis_status},
+    )
