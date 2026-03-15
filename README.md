@@ -63,6 +63,7 @@ Services:
 |---|---|
 | API | http://localhost:8000 |
 | API docs | http://localhost:8000/docs |
+| Web UI | http://localhost:8000/ui |
 | Flower | http://localhost:5555 |
 
 ### Create an API key
@@ -72,6 +73,23 @@ docker compose exec api python -c "from app.seed import create_key; create_key()
 ```
 
 Copy the printed key — you'll need it for all API calls.
+
+---
+
+## Web UI
+
+A single-page dashboard is served at **http://localhost:8000/ui** (`ui/index.html`).
+No build step — plain HTML/CSS/JS served as a static file by FastAPI.
+
+### Cards
+
+| Card | What it does |
+|---|---|
+| **Authentication** | Paste your API key once; it is saved to `localStorage` and sent as `X-API-Key` on every request. |
+| **Submit Job** | Type text (up to 5000 characters), optionally add a webhook URL, and click Submit. The character counter updates live. |
+| **Job Status** | Appears after submission. Shows the status badge (`queued → processing → completed → webhook_delivered`), job ID, character count, and audio duration. Polls automatically until the job finishes, then embeds an `<audio>` player for immediate playback. |
+| **Monthly Quota** | Progress bar showing characters used vs. limit for the current month, plus request count and reset date. Includes a **＋ Buy 100,000 tokens — $20** button for a mock quota top-up. |
+| **Health** | Live DB and Redis status indicators, refreshed every 30 seconds. |
 
 ---
 
@@ -133,6 +151,28 @@ Response:
   "period_end": "2026-03-31"
 }
 ```
+
+New keys start with `chars_limit: 0`. Use the purchase endpoint to add quota.
+
+### Purchase quota
+
+Adds 100,000 characters to the key's monthly limit (mock — no real payment).
+
+```bash
+curl -X POST http://localhost:8000/api/v1/quota/purchase \
+  -H "X-API-Key: <key>"
+```
+
+Response:
+```json
+{
+  "chars_added": 100000,
+  "new_limit": 100000,
+  "amount_charged": 20.0
+}
+```
+
+Each call stacks — calling it twice gives a 200,000 character limit.
 
 ---
 

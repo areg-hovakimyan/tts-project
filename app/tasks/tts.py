@@ -64,7 +64,7 @@ def synthesize_speech(self, job_id: str) -> None:
             with wave.open(io.BytesIO(wav_bytes)) as wf:
                 duration = wf.getnframes() / wf.getframerate()
         except Exception:
-            duration = len(wav_bytes) / (22050 * 2)
+            duration = len(wav_bytes) / (32000 * 2)
 
         # Update job
         has_webhook = bool(job.webhook_url)

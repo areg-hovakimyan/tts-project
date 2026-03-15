@@ -10,7 +10,7 @@ from app.config import settings
 from app.models.api_key import APIKey
 
 
-def create_key(name: str = "test-key", chars_limit: int = 1_000_000) -> str:
+def create_key(name: str = "test-key", chars_limit: int = 0) -> str:
     raw_key = secrets.token_hex(32)
     key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
 
@@ -19,6 +19,7 @@ def create_key(name: str = "test-key", chars_limit: int = 1_000_000) -> str:
         api_key = APIKey(
             id=uuid.uuid4(),
             key_hash=key_hash,
+            key_raw=raw_key,
             name=name,
             chars_limit=chars_limit,
             is_active=True,

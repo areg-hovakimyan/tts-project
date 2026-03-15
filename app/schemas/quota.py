@@ -10,3 +10,9 @@ class QuotaResponse(BaseModel):
     requests_count: int
     period_start: date
     period_end: date
+
+
+class PurchaseResponse(BaseModel):
+    chars_added: int
+    new_limit: int
+    amount_charged: float

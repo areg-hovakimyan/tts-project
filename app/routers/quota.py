@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import get_api_key, get_db
 from app.models.api_key import APIKey
 from app.models.usage import UsagePeriod
-from app.schemas.quota import QuotaResponse
+from app.schemas.quota import PurchaseResponse, QuotaResponse
 
 router = APIRouter(prefix="/api/v1/quota", tags=["quota"])
 
@@ -40,4 +40,23 @@ async def get_quota(
         requests_count=requests_count,
         period_start=period_start,
         period_end=period_end,
+    )
+
+
+@router.post("/purchase", response_model=PurchaseResponse)
+async def purchase_quota(
+    api_key: APIKey = Depends(get_api_key),
+    db: AsyncSession = Depends(get_db),
+):
+    TOKENS_PER_PACK = 100_000
+    PRICE = 20.0
+
+    api_key.chars_limit += TOKENS_PER_PACK
+    await db.commit()
+    await db.refresh(api_key)
+
+    return PurchaseResponse(
+        chars_added=TOKENS_PER_PACK,
+        new_limit=api_key.chars_limit,
+        amount_charged=PRICE,
     )

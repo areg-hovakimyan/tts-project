@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Async TTS Microservice</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 20px;
+    letter-spacing: -0.3px;
+  }
+
+  .card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #64748b;
+    margin-bottom: 14px;
+  }
+
+  /* API Key row */
+  .apikey-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .apikey-row input {
+    flex: 1;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: #e2e8f0;
+    font-size: 13px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .apikey-row input:focus { border-color: #6366f1; }
+
+  button {
+    background: #6366f1;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+    white-space: nowrap;
+  }
+
+  button:hover { background: #4f46e5; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: #334155;
+  }
+  .btn-secondary:hover { background: #475569; }
+
+  /* Textarea */
+  textarea {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: #e2e8f0;
+    font-size: 14px;
+    line-height: 1.5;
+    resize: vertical;
+    min-height: 110px;
+    outline: none;
+    transition: border-color 0.15s;
+    font-family: inherit;
+  }
+
+  textarea:focus { border-color: #6366f1; }
+
+  .char-count {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 6px;
+    margin-bottom: 12px;
+    text-align: right;
+  }
+
+  .char-count.over { color: #ef4444; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 10px;
+    font-size: 14px;
+  }
+
+  /* Status section */
+  #status-section { display: none; }
+
+  .status-pipeline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    transition: all 0.2s;
+  }
+
+  .status-badge.active-queued    { background: #422006; border-color: #92400e; color: #fbbf24; }
+  .status-badge.active-processing { background: #1e1b4b; border-color: #4338ca; color: #818cf8; }
+  .status-badge.active-completed  { background: #052e16; border-color: #166534; color: #4ade80; }
+  .status-badge.active-failed     { background: #450a0a; border-color: #991b1b; color: #f87171; }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .dot.pulse { animation: pulse 1s infinite; }
+
+  .arrow { color: #475569; font-size: 13px; }
+
+  .meta-row {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 14px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .meta-row span { display: flex; align-items: center; gap: 4px; }
+
+  .job-id {
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 11px;
+    color: #475569;
+    margin-bottom: 10px;
+    word-break: break-all;
+  }
+
+  /* Audio player */
+  #audio-section { display: none; }
+
+  audio {
+    width: 100%;
+    margin-bottom: 10px;
+    accent-color: #6366f1;
+  }
+
+  .error-msg {
+    background: #450a0a;
+    border: 1px solid #991b1b;
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: #f87171;
+    font-size: 13px;
+    display: none;
+  }
+
+  /* Quota */
+  .quota-bar-wrap {
+    background: #0f172a;
+    border-radius: 6px;
+    height: 8px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .quota-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6366f1, #8b5cf6);
+    border-radius: 6px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+
+  .quota-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #64748b;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Health dots */
+  .health-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .health-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  .health-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #334155;
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .health-dot.ok      { background: #22c55e; }
+  .health-dot.error   { background: #ef4444; }
+  .health-dot.loading { background: #f59e0b; animation: pulse 1s infinite; }
+
+  .divider {
+    border: none;
+    border-top: 1px solid #334155;
+    margin: 14px 0;
+  }
+
+  .saved-notice {
+    font-size: 12px;
+    color: #4ade80;
+    margin-left: 4px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .saved-notice.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎙 Async TTS Microservice</h1>
+
+  <!-- User bar -->
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px">
+    <span style="font-size:13px;color:#94a3b8">Signed in as <strong id="usernameDisplay" style="color:#f1f5f9"></strong></span>
+    <button onclick="logout()" style="padding:5px 12px;border-radius:6px;border:1px solid #334155;background:transparent;color:#94a3b8;cursor:pointer;font-size:12px;">Sign out</button>
+  </div>
+  <!-- hidden input keeps the rest of the JS working unchanged -->
+  <input type="hidden" id="apiKey">
+
+  <!-- Submit Job -->
+  <div class="card">
+    <div class="card-title">Submit Job</div>
+    <textarea id="textInput" placeholder="Type your text here..." maxlength="5000"
+              oninput="onTextInput()"></textarea>
+    <div class="char-count" id="charCount">0 / 5000 characters</div>
+    <button class="submit-btn" id="submitBtn" onclick="submitJob()" disabled>
+      Convert to Speech
+    </button>
+  </div>
+
+  <!-- Job Status -->
+  <div class="card" id="status-section">
+    <div class="card-title">Job Status</div>
+    <div class="status-pipeline">
+      <span class="status-badge" id="badge-queued"><span class="dot"></span>queued</span>
+      <span class="arrow">→</span>
+      <span class="status-badge" id="badge-processing"><span class="dot"></span>processing</span>
+      <span class="arrow">→</span>
+      <span class="status-badge" id="badge-completed"><span class="dot"></span>completed</span>
+    </div>
+    <div class="job-id" id="jobIdDisplay"></div>
+    <div class="meta-row" id="metaRow"></div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div id="audio-section">
+      <audio id="audioPlayer" controls></audio>
+      <button class="btn-secondary" onclick="downloadAudio()" style="width:100%">
+        ⬇ Download .wav
+      </button>
+    </div>
+  </div>
+
+  <!-- Quota -->
+  <div class="card">
+    <div class="card-title">Monthly Quota</div>
+    <div class="quota-bar-wrap">
+      <div class="quota-bar-fill" id="quotaBar"></div>
+    </div>
+    <div class="quota-stats" id="quotaStats">
+      <span id="quotaChars">— / — characters</span>
+      <span id="quotaRequests">— requests</span>
+      <span id="quotaReset">Resets —</span>
+    </div>
+    <div style="margin-top:12px;display:flex;align-items:center;gap:12px">
+      <button id="buyQuotaBtn" onclick="purchaseQuota()" style="padding:6px 14px;border-radius:6px;border:1px solid #4f8ef7;background:#1a2a4a;color:#4f8ef7;cursor:pointer;font-size:13px;">＋ Buy 100,000 tokens — $20</button>
+      <span id="buyQuotaMsg" style="font-size:13px;color:#4caf50;display:none">✓ 100,000 tokens added</span>
+    </div>
+  </div>
+
+  <!-- Health -->
+  <div class="card">
+    <div class="card-title">Health</div>
+    <div class="health-row">
+      <div class="health-item">
+        <div class="health-dot loading" id="dbDot"></div>
+        <span>DB: <span id="dbStatus">checking…</span></span>
+      </div>
+      <div class="health-item">
+        <div class="health-dot loading" id="redisDot"></div>
+        <span>Redis: <span id="redisStatus">checking…</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = '';  // same origin
+let currentJobId = null;
+let pollTimer = null;
+let audioBlobUrl = null;
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+
+function apiKey() {
+  return document.getElementById('apiKey').value.trim();
+}
+
+function headers() {
+  return { 'X-API-Key': apiKey() };
+}
+
+async function apiFetch(path, opts = {}) {
+  opts.headers = { ...headers(), ...(opts.headers || {}) };
+  const res = await fetch(BASE + path, opts);
+  return res;
+}
+
+// ── Auth ───────────────────────────────────────────────────────────────────
+
+function logout() {
+  localStorage.removeItem('tts_api_key');
+  localStorage.removeItem('tts_username');
+  window.location.href = '/ui/login.html';
+}
+
+// ── Text Input ─────────────────────────────────────────────────────────────
+
+function onTextInput() {
+  const ta = document.getElementById('textInput');
+  const len = ta.value.length;
+  const cc = document.getElementById('charCount');
+  cc.textContent = `${len.toLocaleString()} / 5,000 characters`;
+  cc.classList.toggle('over', len > 5000);
+  document.getElementById('submitBtn').disabled = len === 0 || len > 5000 || !apiKey();
+}
+
+// ── Submit ─────────────────────────────────────────────────────────────────
+
+async function submitJob() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text || !apiKey()) return;
+
+  document.getElementById('submitBtn').disabled = true;
+  clearPoll();
+  resetStatusUI();
+
+  try {
+    const res = await apiFetch('/api/v1/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || res.statusText);
+    }
+
+    const data = await res.json();
+    currentJobId = data.job_id;
+
+    document.getElementById('status-section').style.display = 'block';
+    document.getElementById('jobIdDisplay').textContent = `Job ID: ${currentJobId}`;
+    updateBadge('queued');
+    startPolling();
+  } catch (e) {
+    showError(e.message);
+    document.getElementById('status-section').style.display = 'block';
+    document.getElementById('submitBtn').disabled = false;
+  }
+}
+
+// ── Polling ────────────────────────────────────────────────────────────────
+
+function startPolling() {
+  poll();
+  pollTimer = setInterval(poll, 2000);
+}
+
+function clearPoll() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+async function poll() {
+  if (!currentJobId) return;
+  try {
+    const res = await apiFetch(`/api/v1/jobs/${currentJobId}`);
+    if (!res.ok) return;
+    const job = await res.json();
+    handleJobUpdate(job);
+  } catch (_) { /* network hiccup, keep polling */ }
+}
+
+function handleJobUpdate(job) {
+  updateBadge(job.status);
+
+  const meta = [];
+  if (job.created_at) {
+    const created = new Date(job.created_at);
+    if (job.completed_at) {
+      const completed = new Date(job.completed_at);
+      const secs = ((completed - created) / 1000).toFixed(1);
+      meta.push(`<span>⏱ Duration: ${secs}s</span>`);
+    }
+  }
+  if (job.character_count) meta.push(`<span>✏️ Chars: ${job.character_count.toLocaleString()}</span>`);
+  document.getElementById('metaRow').innerHTML = meta.join('');
+
+  const DONE = ['completed', 'webhook_pending', 'webhook_delivered', 'webhook_failed'];
+  if (DONE.includes(job.status)) {
+    clearPoll();
+    updateBadge('completed');
+    loadAudio();
+    loadQuota();
+    document.getElementById('submitBtn').disabled = false;
+  } else if (job.status === 'failed') {
+    clearPoll();
+    showError(job.error_message || 'Job failed.');
+    document.getElementById('submitBtn').disabled = false;
+  }
+}
+
+// ── Status Badges ──────────────────────────────────────────────────────────
+
+const STAGES = ['queued', 'processing', 'completed'];
+
+function updateBadge(status) {
+  // Map server-side statuses to the 3 visible stages
+  const display = status === 'pending' ? 'queued' : status;
+  STAGES.forEach(s => {
+    const el = document.getElementById(`badge-${s}`);
+    if (!el) return;
+    el.className = 'status-badge';
+    const dot = el.querySelector('.dot');
+    dot.classList.remove('pulse');
+    if (s === display) {
+      el.classList.add(`active-${display}`);
+      if (display === 'processing') dot.classList.add('pulse');
+    }
+  });
+
+  // Handle failed — repurpose completed badge
+  if (status === 'failed') {
+    const el = document.getElementById('badge-completed');
+    if (el) {
+      el.className = 'status-badge active-failed';
+      el.innerHTML = '<span class="dot"></span>failed';
+    }
+  }
+}
+
+// ── Audio ──────────────────────────────────────────────────────────────────
+
+async function loadAudio() {
+  try {
+    const res = await apiFetch(`/api/v1/jobs/${currentJobId}/audio`);
+    if (!res.ok) throw new Error('Audio not available');
+    const blob = await res.blob();
+    if (audioBlobUrl) URL.revokeObjectURL(audioBlobUrl);
+    audioBlobUrl = URL.createObjectURL(blob);
+    document.getElementById('audioPlayer').src = audioBlobUrl;
+    document.getElementById('audio-section').style.display = 'block';
+  } catch (e) {
+    showError('Could not load audio: ' + e.message);
+  }
+}
+
+async function downloadAudio() {
+  try {
+    const res = await apiFetch(`/api/v1/jobs/${currentJobId}/audio`);
+    if (!res.ok) throw new Error('Audio not available');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tts-${currentJobId}.wav`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {
+    showError('Download failed: ' + e.message);
+  }
+}
+
+// ── Quota ──────────────────────────────────────────────────────────────────
+
+async function purchaseQuota() {
+  const btn = document.getElementById('buyQuotaBtn');
+  const msg = document.getElementById('buyQuotaMsg');
+  btn.disabled = true;
+  try {
+    const res = await apiFetch('/api/v1/quota/purchase', { method: 'POST' });
+    if (!res.ok) { showError('Purchase failed: ' + res.status); return; }
+    msg.style.display = 'inline';
+    setTimeout(() => { msg.style.display = 'none'; }, 3000);
+    await loadQuota();
+  } catch (e) {
+    showError('Purchase failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadQuota() {
+  if (!apiKey()) return;
+  try {
+    const res = await apiFetch('/api/v1/quota');
+    if (!res.ok) return;
+    const q = await res.json();
+
+    const used = q.chars_used ?? 0;
+    const limit = q.chars_limit ?? 1_000_000;
+    const pct = Math.min((used / limit) * 100, 100).toFixed(1);
+
+    document.getElementById('quotaBar').style.width = pct + '%';
+    document.getElementById('quotaChars').textContent =
+      `${used.toLocaleString()} / ${limit.toLocaleString()} characters (${pct}%)`;
+    document.getElementById('quotaRequests').textContent =
+      `${(q.requests_count ?? 0).toLocaleString()} requests`;
+
+    if (q.period_end) {
+      const d = new Date(q.period_end + 'T00:00:00');
+      document.getElementById('quotaReset').textContent =
+        `Resets ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    }
+  } catch (_) { /* ignore */ }
+}
+
+// ── Health ─────────────────────────────────────────────────────────────────
+
+async function checkHealth() {
+  try {
+    const res = await fetch(BASE + '/health');
+    const data = await res.json();
+
+    setHealth('db', data.database ?? data.db ?? 'unknown');
+    setHealth('redis', data.redis ?? 'unknown');
+  } catch (_) {
+    setHealth('db', 'error');
+    setHealth('redis', 'error');
+  }
+}
+
+function setHealth(service, status) {
+  const dot = document.getElementById(`${service}Dot`);
+  const label = document.getElementById(`${service}Status`);
+  dot.className = 'health-dot';
+  const s = String(status).toLowerCase();
+  if (s === 'ok' || s === 'healthy' || s === 'true') {
+    dot.classList.add('ok');
+    label.textContent = 'ok';
+  } else if (s === 'error' || s === 'unhealthy' || s === 'false') {
+    dot.classList.add('error');
+    label.textContent = 'error';
+  } else {
+    dot.classList.add('loading');
+    label.textContent = status;
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function resetStatusUI() {
+  currentJobId = null;
+  if (audioBlobUrl) { URL.revokeObjectURL(audioBlobUrl); audioBlobUrl = null; }
+  document.getElementById('audio-section').style.display = 'none';
+  document.getElementById('errorMsg').style.display = 'none';
+  document.getElementById('errorMsg').textContent = '';
+  document.getElementById('metaRow').innerHTML = '';
+  document.getElementById('jobIdDisplay').textContent = '';
+
+  // Reset completed badge if it was overwritten to "failed"
+  const completedBadge = document.getElementById('badge-completed');
+  if (completedBadge) {
+    completedBadge.className = 'status-badge';
+    completedBadge.innerHTML = '<span class="dot"></span>completed';
+  }
+  STAGES.forEach(s => {
+    const el = document.getElementById(`badge-${s}`);
+    if (el) el.className = 'status-badge';
+  });
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+
+(function init() {
+  const savedKey = localStorage.getItem('tts_api_key');
+  const savedUser = localStorage.getItem('tts_username');
+
+  if (!savedKey) {
+    window.location.href = '/ui/login.html';
+    return;
+  }
+
+  document.getElementById('apiKey').value = savedKey;
+  document.getElementById('usernameDisplay').textContent = savedUser || 'user';
+
+  checkHealth();
+  loadQuota();
+})();
+</script>
+</body>
+</html>

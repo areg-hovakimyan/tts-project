@@ -3,9 +3,10 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
+from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.routers import health, jobs, quota
+from app.routers import auth, health, jobs, quota
 
 logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL, logging.INFO))
 
@@ -49,6 +50,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(health.router)
 app.include_router(jobs.router)
 app.include_router(quota.router)
+
+app.mount("/ui", StaticFiles(directory="ui", html=True), name="ui")

@@ -1,6 +1,11 @@
+import logging
+
 from celery import Celery
+from celery.signals import worker_process_init
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 celery_app = Celery(
     "tts",
@@ -26,3 +31,16 @@ celery_app.conf.update(
         "webhooks": {"exchange": "webhooks", "routing_key": "webhooks"},
     },
 )
+
+
+@worker_process_init.connect
+def preload_tts_model(**kwargs):
+    import sys
+    # Only load on the tts worker process, not the webhook worker
+    args = " ".join(sys.argv)
+    if "-Q" in args and "tts" not in args:
+        return
+    logger.info("Pre-loading TTS model in worker process...")
+    import app.tts_engine as tts_engine
+    tts_engine.get_model()
+    logger.info("TTS model ready.")

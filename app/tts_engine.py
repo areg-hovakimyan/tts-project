@@ -13,7 +13,7 @@ def get_model():
     if _model is None:
         logger.info("Loading Soprano TTS model...")
         try:
-            from soprano_tts import SopranoTTS
+            from soprano import SopranoTTS
             _model = SopranoTTS(backend="auto", device="auto")
         except ImportError:
             logger.warning("soprano-tts not installed, using mock model")
@@ -32,7 +32,18 @@ def infer(text: str) -> bytes:
         return result
 
     if isinstance(result, np.ndarray):
-        return _numpy_to_wav(result, sample_rate=22050)
+        return _numpy_to_wav(result, sample_rate=32000)
+
+    # torch.Tensor — convert to numpy first
+    try:
+        import torch
+        if isinstance(result, torch.Tensor):
+            audio = result.detach().cpu().numpy()
+            if audio.ndim > 1:
+                audio = audio.squeeze()
+            return _numpy_to_wav(audio, sample_rate=32000)
+    except ImportError:
+        pass
 
     # fallback: try to read as file-like
     if hasattr(result, "read"):
